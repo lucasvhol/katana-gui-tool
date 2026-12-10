@@ -1,6 +1,7 @@
 import { Serial } from '@ijprest/kle-serial';
 
 import ansiTkl from './layouts/ansi_tkl.json';
+import extras from './layouts/extras.json';
 import mouse5 from './layouts/mouse_5btn.json';
 
 /** A key in layout units (1u = one standard key). */
@@ -69,4 +70,9 @@ export const LAYOUTS: ReadonlyMap<string, Layout> = new Map(
     const l = load(f as LayoutFile);
     return [l.id, l] as const;
   }),
+);
+
+/** Keys not on the keyboard layouts, grouped for the key picker. */
+export const EXTRA_KEYS: readonly { group: string; keys: readonly string[] }[] = extras.groups.map(
+  (group, i) => ({ group, keys: extras.kle[i] ?? [] }),
 );

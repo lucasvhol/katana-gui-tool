@@ -3,6 +3,7 @@
 
   import ActionPanel from './lib/components/ActionPanel.svelte';
   import KbdPreview from './lib/components/KbdPreview.svelte';
+  import KeyPickerDialog from './lib/components/KeyPickerDialog.svelte';
   import Keyboard from './lib/components/Keyboard.svelte';
   import LayerSidebar from './lib/components/LayerSidebar.svelte';
   import LogDrawer from './lib/components/LogDrawer.svelte';
@@ -180,3 +181,4 @@
 </div>
 
 <SettingsDialog />
+<KeyPickerDialog />

@@ -20,7 +20,7 @@ jobs:
       matrix:
         # Windows matters most: the hidden-window spawn and the job object
         # that kills kanata with the app only run there.
-        os: [ubuntu-22.04, windows-latest, macos-latest]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

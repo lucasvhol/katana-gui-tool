@@ -1,18 +1,15 @@
 <script lang="ts">
   import { keyLabel, MOD_ORDER } from '../keys';
-  import { LAYOUTS } from '../layout';
+  import { picker } from '../picker.svelte';
   import { studio } from '../state.svelte';
   import { actionText } from '../summary';
   import type { Action, Mod } from '../types';
-  import Keyboard from './Keyboard.svelte';
 
   type Tab = 'key' | 'tap-hold' | 'layer' | 'other';
   type Slot = 'tap' | 'hold';
 
-  const MOUSE_OUT = ['mlft', 'mrgt', 'mmid', 'mbck', 'mfwd', 'mwu', 'mwd'];
   const MOD_LABEL: Record<Mod, string> = { ctrl: 'Ctrl', shift: 'Shift', alt: 'Alt', altgr: 'AltGr', meta: 'Win' };
 
-  const tkl = LAYOUTS.get('ansi_tkl');
 
   let action = $derived(studio.selectedAction);
   let layers = $derived(studio.project?.layers.map((l) => l.name) ?? []);
@@ -48,8 +45,13 @@
     } else if (tab === 'tap-hold') {
       const th = currentTapHold();
       studio.setAction({ ...th, [slot]: keyAction(name) });
-      if (slot === 'tap') slot = 'hold';
     }
+  }
+
+  function openPicker(target: 'key' | Slot) {
+    if (target !== 'key') slot = target;
+    const what = target === 'key' ? 'send' : `send on ${target}`;
+    picker.show(`What should ${keyLabel(studio.selectedKey ?? '')} ${what}?`, pickKey);
   }
 
   function toggleMod(m: Mod) {
@@ -129,7 +131,17 @@
             {/each}
           </div>
         </div>
-        <p class="text-xs text-muted">Click the key it should send</p>
+        <button
+          class="flex w-full items-center justify-between rounded-xl border-2 border-dashed border-border p-3 text-left hover:border-accent hover:bg-accent/5"
+          onclick={() => openPicker('key')}
+        >
+          <span>
+            <span class="block text-[11px] text-muted uppercase">Sends</span>
+            <span class="text-base font-semibold">{action?.kind === 'key' ? actionText(action) : 'Choose a key…'}</span>
+          </span>
+          <span class="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg">⌨ Choose key</span>
+        </button>
+        <p class="text-xs text-muted">Keyboard keys, mouse buttons, media, numpad and F13–F24.</p>
       </section>
     {:else if tab === 'tap-hold'}
       {@const th = action?.kind === 'tap-hold' ? action : undefined}
@@ -138,14 +150,16 @@
           {#each ['tap', 'hold'] as const as s (s)}
             <button
               class="rounded-lg border p-2 text-left {slot === s ? 'border-accent bg-accent/10' : 'border-border'}"
-              onclick={() => (slot = s)}
+              onclick={() => openPicker(s)}
+              title="Choose the {s} key"
             >
               <span class="block text-[11px] text-muted uppercase">{s}</span>
               <span class="text-sm font-semibold">{th ? actionText(th[s], studio.project ?? undefined) : '…'}</span>
+              <span class="mt-1 block text-[10px] text-accent">⌨ Change</span>
             </button>
           {/each}
         </div>
-        <p class="text-xs text-muted">Click a key below for <b>{slot}</b>, or make hold a layer:</p>
+        <p class="text-xs text-muted">Click Tap or Hold to choose a key, or make hold a layer:</p>
         <div class="flex flex-wrap gap-1">
           {#each otherLayers as l (l)}
             <button
@@ -210,15 +224,5 @@
       </section>
     {/if}
 
-    {#if (tab === 'key' || tab === 'tap-hold') && tkl?.kind === 'keyboard'}
-      <div class="space-y-2">
-        <Keyboard layout={tkl} unit={21} compact onselect={pickKey} />
-        <div class="flex flex-wrap gap-1">
-          {#each MOUSE_OUT as m (m)}
-            <button class={btn} onclick={() => pickKey(m)}>{keyLabel(m)}</button>
-          {/each}
-        </div>
-      </div>
-    {/if}
   {/if}
 </aside>

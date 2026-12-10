@@ -36,7 +36,8 @@ class Studio {
 
   async apply(intent: Intent) {
     try {
-      this.#accept(await backend.apply(intent));
+      // Plain data, not Svelte proxies, crosses the backend boundary.
+      this.#accept(await backend.apply($state.snapshot(intent) as Intent));
       this.error = null;
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);

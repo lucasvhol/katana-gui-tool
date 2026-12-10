@@ -1,0 +1,12 @@
+{
+  "id": "extras",
+  "name": "More keys",
+  "kind": "extras",
+  "groups": ["Mouse", "Media", "Numpad", "F13–F24"],
+  "kle": [
+    ["mlft", "mrgt", "mmid", "mbck", "mfwd", "mwu", "mwd", "mwl", "mwr"],
+    ["mute", "vold", "volu", "pp", "prev", "next", "brdown", "brup", "calc", "mail"],
+    ["nlck", "kp/", "kp*", "kp-", "kp+", "kprt", "kp.", "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9"],
+    ["f13", "f14", "f15", "f16", "f17", "f18", "f19", "f20", "f21", "f22", "f23", "f24"]
+  ]
+}

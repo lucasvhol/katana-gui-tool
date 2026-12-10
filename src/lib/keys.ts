@@ -13,6 +13,10 @@ const LABELS: Record<string, string> = {
   pgdn: 'PgDn', up: '↑', down: '↓', left: '←', rght: '→', right: '→',
   mlft: 'Left click', mrgt: 'Right click', mmid: 'Middle click', mbck: 'Back',
   mfwd: 'Forward', mwu: 'Wheel ↑', mwd: 'Wheel ↓', mwl: 'Wheel ←', mwr: 'Wheel →',
+  mute: 'Mute', vold: 'Vol −', volu: 'Vol +', pp: 'Play/Pause', prev: 'Prev track',
+  next: 'Next track', brdown: 'Bright −', brup: 'Bright +', calc: 'Calculator', mail: 'Mail',
+  nlck: 'NumLk', 'kp/': 'Num /', 'kp*': 'Num *', 'kp-': 'Num −', 'kp+': 'Num +',
+  kprt: 'Num Enter', 'kp.': 'Num .',
 };
 
 /** Human label for a kanata key name. */
@@ -20,6 +24,7 @@ export function keyLabel(name: string): string {
   const known = LABELS[name];
   if (known) return known;
   if (/^f\d{1,2}$/.test(name)) return name.toUpperCase();
+  if (/^kp\d$/.test(name)) return `Num ${name.slice(2)}`;
   if (name.length === 1) return name.toUpperCase();
   return name;
 }
