@@ -53,6 +53,7 @@
 
 <dialog
   bind:this={dialog}
+  aria-labelledby="picker-title"
   class="m-auto w-[min(1180px,96vw)] rounded-2xl border border-border bg-panel p-0 text-fg shadow-2xl backdrop:bg-black/50"
   onclose={() => picker.close()}
   onkeydowncapture={onkeydown}
@@ -62,10 +63,11 @@
   {#if picker.open}
     <div class="flex flex-col gap-4 p-5">
       <header class="flex items-center gap-3">
-        <h2 class="text-base font-semibold">{picker.title}</h2>
+        <h2 id="picker-title" class="text-base font-semibold">{picker.title}</h2>
         <input
           class="ml-auto w-64 rounded-lg border border-border bg-panel-2 px-3 py-1.5 text-sm"
           placeholder="Search keys (e.g. volume, num, f13)"
+          aria-label="Search keys"
           bind:value={query}
           onkeydown={(e) => {
             if (e.key === 'Enter' && matches[0]) picker.pick(matches[0]);

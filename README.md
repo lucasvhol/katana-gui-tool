@@ -34,6 +34,20 @@ To make a new one, open **Actions → Release → Run workflow** and enter a tag
 `v0.1.0-alpha.2`, or push a tag starting with `v`. GitHub builds installers on Windows,
 macOS and Linux and saves them as a draft release, which you publish when you're happy with it.
 
+## Accessibility
+
+Accessibility is checked automatically.
+
+| Area | What is in place |
+| --- | --- |
+| Keyboard | "Skip to keyboard" link. The keyboard is one Tab stop and the arrow keys move between keys by position. The editor tabs follow the WAI-ARIA tabs pattern. Dialogs and the tour keep focus inside them and return it when closed. |
+| Screen readers | Every key reads out its visible label followed by what it does ("Caps Esc ⇧ nav. Tap for Esc, hold for layer nav"). Selections and changes are announced, and every page region and dialog is labelled. |
+| Contrast | Every text and indicator colour pair meets WCAG AA in both themes. `src/lib/contrast.test.ts` fails CI if a theme change breaks this. |
+| Colour blindness | Layer colours use the Okabe–Ito palette, and colour is never the only cue: changed keys differ in lightness too, and layer names always appear as text. |
+| Motion | Respects the OS "reduce motion" setting. |
+
+An axe-core audit of the main screen, tour, key picker and settings, in both themes and in Simple and Advanced mode, reports no violations.
+
 ## Requirements
 
 You need Rust (stable, ≥ 1.80) and Node 22+. On Linux you also need the Tauri system packages

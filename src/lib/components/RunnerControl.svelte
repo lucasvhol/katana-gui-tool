@@ -1,5 +1,6 @@
 <script lang="ts">
   import { runner } from '../runner.svelte';
+  import { ui } from '../ui.svelte';
 
   let status = $derived(runner.state.status);
 
@@ -40,27 +41,37 @@
 </script>
 
 <div class="flex items-center gap-1.5">
-  <button
-    class="flex items-center gap-2 rounded-lg border border-border bg-panel-2 px-2.5 py-1 text-xs"
-    {title}
-    onclick={() => (runner.showLogs = !runner.showLogs)}
-  >
-    <span class="size-2 rounded-full {tone}"></span>
+  {#snippet pill()}
+    <span class="size-2.5 rounded-full {tone}" aria-hidden="true"></span>
     <span class="font-medium">kanata</span>
     <span class="text-muted">{label}</span>
     {#if runner.state.activeLayer}
       <span class="rounded bg-panel px-1.5 font-mono text-[10px]">{runner.state.activeLayer}</span>
     {/if}
-  </button>
+  {/snippet}
+  {#if ui.advanced}
+    <button
+      class="flex items-center gap-2 rounded-lg border border-border-strong bg-panel-2 px-2.5 py-1.5 text-xs"
+      {title}
+      aria-label="kanata {label}{runner.state.activeLayer ? `, layer ${runner.state.activeLayer}` : ''}. Show logs"
+      onclick={() => (runner.showLogs = !runner.showLogs)}
+    >
+      {@render pill()}
+    </button>
+  {:else}
+    <div class="flex items-center gap-2 rounded-lg border border-border bg-panel-2 px-2.5 py-1.5 text-xs" {title} role="status">
+      {@render pill()}
+    </div>
+  {/if}
 
   <button
     class="rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-50 {runner.active
       ? 'border-border hover:border-err hover:text-err'
-      : 'border-ok text-ok hover:bg-ok hover:text-accent-fg'}"
+      : 'border-ok text-ok hover:bg-ok hover:text-[var(--bg)]'}"
     disabled={runner.busy}
     onclick={runner.toggle}
   >
-    {runner.active ? '■ Stop' : '▶ Start'}
+    {runner.active ? '■ Stop kanata' : '▶ Start kanata'}
   </button>
 
   <button

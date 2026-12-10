@@ -1,5 +1,6 @@
 <script lang="ts">
   import { runner } from '../runner.svelte';
+  import { ui } from '../ui.svelte';
   import type { RunnerMode, Settings } from '../types';
 
   let dialog = $state<HTMLDialogElement>();
@@ -54,6 +55,7 @@
 
 <dialog
   bind:this={dialog}
+  aria-labelledby="settings-title"
   class="m-auto w-[30rem] rounded-2xl border border-border bg-panel p-0 text-fg shadow-2xl backdrop:bg-black/40"
   onclose={() => (runner.showSettings = false)}
 >
@@ -65,7 +67,7 @@
         void save();
       }}
     >
-      <h2 class="text-base font-semibold">Settings</h2>
+      <h2 id="settings-title" class="text-base font-semibold">Settings</h2>
 
       <fieldset class="space-y-2">
         <legend class="mb-1 text-xs font-semibold tracking-wider text-muted uppercase">kanata binary</legend>
@@ -109,7 +111,7 @@
           TCP port
           <input type="number" min="1024" max="65535" class="{field} mt-1 font-mono" bind:value={draft.port} />
         </label>
-        <label class="text-xs text-muted">
+        <label class="text-xs text-muted" class:hidden={!ui.advanced}>
           Extra kanata arguments
           <input class="{field} mt-1 font-mono" placeholder="--debug" bind:value={args} />
         </label>

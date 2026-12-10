@@ -34,16 +34,10 @@
 
   const ORDER = ['mlft', 'mrgt', 'mmid', 'mwu', 'mwd', 'mbck', 'mfwd'];
 
-  function activate(e: KeyboardEvent, name: string) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onselect?.(name);
-    }
-  }
 </script>
 
 <div class="flex items-start gap-4">
-  <svg viewBox="0 0 200 300" class="w-36 shrink-0" role="group" aria-label="Mouse">
+  <svg viewBox="0 0 200 300" class="w-36 shrink-0" aria-hidden="true">
     <path class="body" d={BODY} />
     {#each ZONES as z (z.name)}
       {@const s = summarize(z.name)}
@@ -54,18 +48,15 @@
         class:changed={s.kind !== 'default' && !s.inherited}
         style:--accent-key={accentFor(s)}
         d={z.d}
-        role="button"
-        tabindex="0"
-        aria-label="{keyLabel(z.name)}: {s.main}"
+        role="presentation"
         onclick={() => onselect?.(z.name)}
-        onkeydown={(e) => activate(e, z.name)}
       >
         <title>{z.name}</title>
       </path>
     {/each}
   </svg>
 
-  <ul class="grid flex-1 gap-1 text-xs">
+  <ul class="grid flex-1 gap-1 text-xs" aria-label="Mouse buttons">
     {#each ORDER as name (name)}
       {@const s = summarize(name)}
       <li>
@@ -75,6 +66,7 @@
           class:pressed={pressed.has(name)}
           class:inherited={s.inherited}
           style:--accent-key={accentFor(s)}
+          aria-pressed={selected === name}
           onclick={() => onselect?.(name)}
         >
           <span class="text-muted">{keyLabel(name)}</span>
@@ -103,13 +95,12 @@
     fill: color-mix(in oklch, var(--key-top) 85%, var(--accent));
   }
   .zone.changed {
-    fill: color-mix(in oklch, var(--key-top) 75%, var(--accent-key, var(--accent)));
+    fill: var(--key-changed);
   }
   .zone.pressed {
     fill: var(--key-pressed);
   }
-  .zone.selected,
-  .zone:focus-visible {
+  .zone.selected {
     stroke: var(--key-selected);
     stroke-width: 3;
   }
@@ -130,7 +121,8 @@
     background: var(--panel-2);
   }
   .chip.selected {
-    border-color: var(--accent);
+    border-color: var(--key-selected);
+    box-shadow: 0 0 0 1px var(--key-selected);
   }
   .chip.pressed {
     background: var(--key-pressed);

@@ -1,4 +1,7 @@
 import { backend } from './api';
+import { keyLabel } from './keys';
+import { actionText } from './summary';
+import { ui } from './ui.svelte';
 import type { Action, Intent, Problem, Project } from './types';
 
 const PRESS_FLASH_MS = 160;
@@ -44,9 +47,16 @@ class Studio {
     }
   }
 
-  setAction(action: Action | null) {
-    if (!this.selectedKey) return;
-    void this.apply({ kind: 'set-action', layer: this.activeLayer, key: this.selectedKey, action });
+  async setAction(action: Action | null) {
+    const key = this.selectedKey;
+    if (!key) return;
+    await this.apply({ kind: 'set-action', layer: this.activeLayer, key, action });
+    if (!this.error) {
+      const what = action ? `now sends ${actionText(action, this.project ?? undefined)}` : 'is back to normal';
+      ui.announce(`${keyLabel(key)} ${what} on layer ${this.activeLayer}`);
+    } else {
+      ui.announce(this.error);
+    }
   }
 
   async save() {
@@ -80,6 +90,7 @@ class Studio {
     if (this.capturing) {
       this.selectedKey = name;
       this.capturing = false;
+      ui.announce(`${keyLabel(name)} selected`);
     }
     this.pressed = new Set(this.pressed).add(name);
   }

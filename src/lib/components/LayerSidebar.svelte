@@ -2,7 +2,9 @@
   import { runner } from '../runner.svelte';
   import { studio } from '../state.svelte';
 
-  const PALETTE = ['#4f8cff', '#2fb67c', '#f2994a', '#bb6bd9', '#eb5757', '#56ccf2', '#f2c94c'];
+  // Okabe-Ito: distinguishable with the common forms of colour blindness.
+  // Layer names are always shown as text too, so colour is never the only cue.
+  const PALETTE = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#D55E00', '#56B4E9', '#F0E442'];
 
   let adding = $state(false);
   let draft = $state('');
@@ -37,8 +39,11 @@
   }
 </script>
 
-<aside class="flex w-56 shrink-0 flex-col gap-3 border-r border-border bg-panel p-3">
-  <h2 class="px-1 text-[11px] font-semibold tracking-wider text-muted uppercase">Layers</h2>
+<aside class="flex w-60 shrink-0 flex-col gap-3 border-r border-border bg-panel p-3" aria-labelledby="layers-title" data-tour="layers">
+  <div class="px-1">
+    <h2 id="layers-title" class="text-xs font-semibold tracking-wider text-muted uppercase">Layers</h2>
+    <p class="mt-1 text-xs text-muted">Like Shift for your whole keyboard: a layer changes what keys do while it is on.</p>
+  </div>
 
   <ul class="flex flex-col gap-1">
     {#each layers as layer, i (layer.name)}
@@ -50,11 +55,12 @@
       >
         <label class="relative size-3 shrink-0 cursor-pointer" title="Layer colour">
           <span
-            class="absolute inset-0 rounded-full border border-border"
+            class="absolute inset-0 rounded-full border border-border-strong"
             style:background={layer.color ?? 'var(--muted)'}
           ></span>
           <input
             type="color"
+            aria-label="Colour of layer {layer.name}"
             class="absolute inset-0 cursor-pointer opacity-0"
             value={layer.color ?? '#888888'}
             onchange={(e) =>
@@ -89,10 +95,10 @@
         {/if}
 
         {#if runner.state.activeLayer === layer.name}
-          <span class="size-1.5 shrink-0 animate-pulse rounded-full bg-ok" title="kanata is on this layer"></span>
+          <span class="shrink-0 rounded bg-ok px-1 text-[10px] font-semibold text-accent-fg" title="kanata is on this layer">live</span>
         {:else if runner.state.tcpConnected && runner.state.layerNames.includes(layer.name)}
           <button
-            class="invisible text-[10px] text-muted group-hover:visible hover:text-ok"
+            class="text-[10px] text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ok focus:opacity-100"
             title="Switch kanata to this layer"
             aria-label="Switch kanata to {layer.name}"
             onclick={() => runner.changeLayer(layer.name)}>▶</button
@@ -100,7 +106,7 @@
         {/if}
         {#if i > 0}
           <button
-            class="invisible text-xs text-muted group-hover:visible hover:text-err"
+            class="text-xs text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-err focus:opacity-100"
             title="Remove layer"
             aria-label="Remove {layer.name}"
             onclick={() => studio.apply({ kind: 'remove-layer', name: layer.name })}>✕</button
@@ -134,9 +140,4 @@
     >
   {/if}
 
-  <div class="mt-auto space-y-1 px-1 text-[11px] leading-relaxed text-muted">
-    <p><span class="font-semibold">▽ dashed</span> keys inherit from the base layer.</p>
-    <p>Hold-actions show in the layer's colour.</p>
-    <p><span class="text-ok">●</span> marks the layer kanata is on.</p>
-  </div>
 </aside>
