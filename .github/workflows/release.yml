@@ -1,0 +1,74 @@
+name: Release
+
+# Builds installers on real Windows, macOS and Linux machines and attaches them
+# to a draft GitHub release. Start it from the Actions tab ("Run workflow"),
+# or push a tag such as v0.1.0-alpha.2.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create, e.g. v0.1.0-alpha.2
+        required: true
+      prerelease:
+        description: Mark as pre-release
+        type: boolean
+        default: true
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            args: ''
+          - name: Linux x64
+            os: ubuntu-22.04
+            args: ''
+          - name: macOS Apple silicon
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS Intel
+            os: macos-latest
+            args: --target x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: Kanata Studio ${{ inputs.tag || github.ref_name }}
+          releaseBody: |
+            Test build. You also need kanata itself from https://github.com/jtroo/kanata/releases
+            (a plain build, not kanata_gui). Put it on PATH or pick it in Settings.
+            Builds are not code-signed yet; on Windows choose "More info, Run anyway" in SmartScreen.
+          releaseDraft: true
+          prerelease: ${{ github.event_name == 'push' || inputs.prerelease }}
+          args: ${{ matrix.args }}

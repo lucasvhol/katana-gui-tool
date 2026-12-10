@@ -1,0 +1,6 @@
+# Same line endings on every OS, so generated files and snapshots compare
+# equal on Windows CI.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

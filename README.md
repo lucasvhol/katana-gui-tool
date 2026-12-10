@@ -27,6 +27,13 @@ Milestones 1 (editor) and 2 (runner and tray) are done.
 | Global input listener (presses outside the window) | planned |
 | Import of existing `.kbd` files, more layouts (ISO, ABNT2) | planned |
 
+## Downloads
+
+Test builds are on the [Releases page](https://github.com/lucasvhol/katana-gui-tool/releases).
+To make a new one, open **Actions → Release → Run workflow** and enter a tag such as
+`v0.1.0-alpha.2`, or push a tag starting with `v`. GitHub builds installers on Windows,
+macOS and Linux and saves them as a draft release, which you publish when you're happy with it.
+
 ## Requirements
 
 You need Rust (stable, ≥ 1.80) and Node 22+. On Linux you also need the Tauri system packages
