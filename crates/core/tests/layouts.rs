@@ -12,6 +12,8 @@ fn collect_legends(v: &serde_json::Value, out: &mut Vec<String>) {
     }
 }
 
+const PLATFORM_SPECIFIC: &[&str] = &["prnt"];
+
 #[test]
 fn layout_legends_are_kanata_key_names() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/layouts");
@@ -26,6 +28,10 @@ fn layout_legends_are_kanata_key_names() {
         let mut legends = Vec::new();
         collect_legends(&json["kle"], &mut legends);
         for k in legends {
+            // Keys that do not exist on every OS (Macs have no Print Screen).
+            if PLATFORM_SPECIFIC.contains(&k.as_str()) && !is_known_key(&k) {
+                continue;
+            }
             assert!(is_known_key(&k), "{}: `{k}`", path.display());
             checked += 1;
         }
