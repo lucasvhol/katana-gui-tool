@@ -14,10 +14,25 @@ export const commands = {
 	applyIntent: (intent: Intent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Snapshot_Serialize>("apply_intent", { intent }, options),
 	resetProject: (options?: InvokeOptions) => __TAURI_INVOKE<Snapshot_Serialize>("reset_project", undefined, options),
 	/**
-	 * Persist the project and write the generated `.kbd` next to it.
-	 * Refuses to write a config kanata would reject.
+	 * Persist the project, write the generated `.kbd` and, if kanata is
+	 * running, make it reload so the change applies immediately.
 	 */
-	saveProject: (options?: InvokeOptions) => __TAURI_INVOKE<string>("save_project", undefined, options),
+	saveProject: (options?: InvokeOptions) => __TAURI_INVOKE<SaveOutcome>("save_project", undefined, options),
+	getRunner: (options?: InvokeOptions) => __TAURI_INVOKE<RunnerSnapshot_Serialize>("get_runner", undefined, options),
+	startKanata: (options?: InvokeOptions) => __TAURI_INVOKE<null>("start_kanata", undefined, options),
+	stopKanata: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_kanata", undefined, options),
+	reloadKanata: (options?: InvokeOptions) => __TAURI_INVOKE<null>("reload_kanata", undefined, options),
+	changeKanataLayer: (layer: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_kanata_layer", { layer }, options),
+	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("get_settings", undefined, options),
+	/** Save settings. Restarts kanata if a launch option changed while running. */
+	setSettings: (settings: Settings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("set_settings", { settings }, options),
+	/** Locate kanata (explicit path or `PATH`) and read its version. */
+	detectKanata: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KanataInfo_Serialize>("detect_kanata", { path }, options),
+};
+
+/** Events */
+export const events = {
+	runnerEventMsg: makeEvent<RunnerEventMsg_Serialize, RunnerEventMsg_Deserialize>("runner-event-msg"),
 };
 
 /** Built-in Tauri events */
@@ -71,7 +86,7 @@ export type Action_Serialize =
 /**  Escape hatch for anything the GUI cannot model. Rendered verbatim. */
 { kind: "raw"; text: string };
 
-export type CommandError = { kind: "edit"; detail: EditError } | { kind: "io"; detail: string };
+export type CommandError = { kind: "edit"; detail: EditError } | { kind: "runner"; detail: RunnerError } | { kind: "io"; detail: string } | { kind: "kanata-not-found" } | { kind: "invalid-config"; detail: string };
 
 export type EditError = { kind: "unknown-layer"; detail: string } | { kind: "duplicate-layer"; detail: string } | { kind: "invalid-layer-name"; detail: string } | { kind: "unknown-key"; detail: string } | { kind: "cannot-remove-base" };
 
@@ -91,6 +106,20 @@ export type Intent_Serialize =
  */
 { kind: "set-action"; layer: string; key: string; action: Action_Serialize | null } | { kind: "add-layer"; name: string; color: string | null } | { kind: "remove-layer"; name: string } | { kind: "rename-layer"; from: string; to: string } | { kind: "set-layer-color"; name: string; color: string | null };
 
+export type KanataInfo = KanataInfo_Serialize | KanataInfo_Deserialize;
+
+export type KanataInfo_Deserialize = {
+	path?: string | null,
+	version?: string | null,
+	error?: string | null,
+};
+
+export type KanataInfo_Serialize = {
+	path: string | null,
+	version: string | null,
+	error: string | null,
+};
+
 export type Layer = Layer_Serialize | Layer_Deserialize;
 
 export type Layer_Deserialize = {
@@ -108,6 +137,17 @@ export type Layer_Serialize = {
 	/**  Missing entries render as `_` (transparent). */
 	map: { [key in string]: Action_Serialize },
 };
+
+export type LogLine = {
+	/**  Unix time in milliseconds. `f64` because JS numbers are doubles. */
+	tsMs: number | null,
+	stream: LogStream,
+	text: string,
+};
+
+export type LogStream = "stdout" | "stderr" | 
+/**  Messages from Kanata Studio itself. */
+"studio";
 
 export type Mod = "ctrl" | "shift" | "alt" | "altgr" | "meta";
 
@@ -158,10 +198,145 @@ export type Project_Serialize = {
 	aliases: { [key in string]: Action_Serialize },
 };
 
-/**  Everything the UI needs after any change, in one round trip. */
+export type ReloadOutcome = 
+/**  Kanata is not running, nothing to reload. */
+{ kind: "not-running" } | { kind: "reloaded" } | { kind: "failed"; message: string };
+
+export type RunnerError = { kind: "not-running" } | { kind: "not-connected" } | { kind: "reload-failed"; detail: string } | { kind: "reload-timeout" } | { kind: "spawn"; detail: string } | { kind: "unsupported" } | { kind: "gone" };
+
+/**  Pushed to the UI as things happen. */
+export type RunnerEvent = RunnerEvent_Serialize | RunnerEvent_Deserialize;
+
+/**  Runner updates pushed to the frontend. */
+export type RunnerEventMsg = RunnerEventMsg_Serialize | RunnerEventMsg_Deserialize;
+
+/**  Runner updates pushed to the frontend. */
+export type RunnerEventMsg_Deserialize = RunnerEvent_Deserialize;
+
+/**  Runner updates pushed to the frontend. */
+export type RunnerEventMsg_Serialize = RunnerEvent_Serialize;
+
+/**  Pushed to the UI as things happen. */
+export type RunnerEvent_Deserialize = { kind: "state"; state: RunnerState_Deserialize } | { kind: "log"; line: LogLine } | 
+/**  A tap-hold key resolved. Lets the UI show tap vs hold live. */
+{ kind: "tap-hold"; key: string; hold: boolean };
+
+/**  Pushed to the UI as things happen. */
+export type RunnerEvent_Serialize = { kind: "state"; state: RunnerState_Serialize } | { kind: "log"; line: LogLine } | 
+/**  A tap-hold key resolved. Lets the UI show tap vs hold live. */
+{ kind: "tap-hold"; key: string; hold: boolean };
+
+/**  How kanata is run. See the README for the trade-offs. */
+export type RunnerMode = 
+/**  Spawn kanata as a hidden child process (default on every OS). */
+"child-process" | 
+/**  Linux: run kanata as a systemd user service that outlives the GUI. */
+"systemd-user" | 
+/**  Kanata is started by something else; only attach over TCP. */
+"external";
+
+export type RunnerSnapshot = RunnerSnapshot_Serialize | RunnerSnapshot_Deserialize;
+
+export type RunnerSnapshot_Deserialize = {
+	state: RunnerState_Deserialize,
+	logs: LogLine[],
+};
+
+export type RunnerSnapshot_Serialize = {
+	state: RunnerState_Serialize,
+	logs: LogLine[],
+};
+
+/**  Snapshot of the runner for the UI. */
+export type RunnerState = RunnerState_Serialize | RunnerState_Deserialize;
+
+/**  Snapshot of the runner for the UI. */
+export type RunnerState_Deserialize = {
+	mode: RunnerMode,
+	status: RunnerStatus_Deserialize,
+	tcpConnected: boolean,
+	activeLayer?: string | null,
+	layerNames: string[],
+};
+
+/**  Snapshot of the runner for the UI. */
+export type RunnerState_Serialize = {
+	mode: RunnerMode,
+	status: RunnerStatus_Serialize,
+	tcpConnected: boolean,
+	activeLayer: string | null,
+	layerNames: string[],
+};
+
+export type RunnerStatus = RunnerStatus_Serialize | RunnerStatus_Deserialize;
+
+export type RunnerStatus_Deserialize = { state: "stopped"; 
+/**  Why it stopped, when it was not requested from the GUI. */
+reason?: string | null } | { state: "starting" } | { state: "running"; pid?: number | null } | { state: "restarting"; attempt: number; inMs: number } | { state: "failed"; message: string };
+
+export type RunnerStatus_Serialize = { state: "stopped"; 
+/**  Why it stopped, when it was not requested from the GUI. */
+reason: string | null } | { state: "starting" } | { state: "running"; pid: number | null } | { state: "restarting"; attempt: number; inMs: number } | { state: "failed"; message: string };
+
+export type SaveOutcome = {
+	path: string,
+	reload: ReloadOutcome,
+};
+
+/**
+ *  User settings, stored as `settings.json` next to the project.
+ *  Unknown or missing fields fall back to defaults, so old files keep loading.
+ */
+export type Settings = Settings_Serialize | Settings_Deserialize;
+
+/**
+ *  User settings, stored as `settings.json` next to the project.
+ *  Unknown or missing fields fall back to defaults, so old files keep loading.
+ */
+export type Settings_Deserialize = {
+	/**  Explicit kanata binary. `None` searches `PATH`. */
+	kanataPath?: string | null,
+	mode?: RunnerMode,
+	/**  TCP port for kanata's server (4039 is what OverKeys and others expect). */
+	port?: number,
+	/**  Extra kanata flags, e.g. `--debug`. */
+	extraArgs?: string[],
+	/**  Start kanata when the app starts. */
+	startOnLaunch?: boolean,
+	/**  Start the app (minimised to the tray) at login. */
+	launchAtLogin?: boolean,
+	/**  Closing the window hides it to the tray instead of quitting. */
+	closeToTray?: boolean,
+	/**  Switch the editor to the layer kanata reports as active. */
+	followActiveLayer?: boolean,
+};
+
+/**
+ *  User settings, stored as `settings.json` next to the project.
+ *  Unknown or missing fields fall back to defaults, so old files keep loading.
+ */
+export type Settings_Serialize = {
+	/**  Explicit kanata binary. `None` searches `PATH`. */
+	kanataPath: string | null,
+	mode: RunnerMode,
+	/**  TCP port for kanata's server (4039 is what OverKeys and others expect). */
+	port: number,
+	/**  Extra kanata flags, e.g. `--debug`. */
+	extraArgs: string[],
+	/**  Start kanata when the app starts. */
+	startOnLaunch: boolean,
+	/**  Start the app (minimised to the tray) at login. */
+	launchAtLogin: boolean,
+	/**  Closing the window hides it to the tray instead of quitting. */
+	closeToTray: boolean,
+	/**  Switch the editor to the layer kanata reports as active. */
+	followActiveLayer: boolean,
+};
+
+/**  Everything the editor needs after any change, in one round trip. */
 export type Snapshot = Snapshot_Serialize | Snapshot_Deserialize;
 
-/**  Everything the UI needs after any change, in one round trip. */
+/**  Everything the editor needs after any change, in one round trip. */
 export type Snapshot_Deserialize = {
 	project: Project_Deserialize,
 	/**  Rendered `.kbd` text. */
@@ -170,7 +345,7 @@ export type Snapshot_Deserialize = {
 	problem?: Problem_Deserialize | null,
 };
 
-/**  Everything the UI needs after any change, in one round trip. */
+/**  Everything the editor needs after any change, in one round trip. */
 export type Snapshot_Serialize = {
 	project: Project_Serialize,
 	/**  Rendered `.kbd` text. */

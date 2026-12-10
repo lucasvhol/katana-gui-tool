@@ -50,9 +50,20 @@ class Studio {
 
   async save() {
     try {
-      const path = await backend.save();
-      this.notice = `Saved to ${path}`;
+      const { path, reload } = await backend.save();
       this.error = null;
+      switch (reload.kind) {
+        case 'reloaded':
+          this.notice = 'Saved and applied, kanata reloaded the config';
+          break;
+        case 'not-running':
+          this.notice = `Saved to ${path}`;
+          break;
+        case 'failed':
+          this.notice = null;
+          this.error = `Saved, but kanata did not apply it: ${reload.message}`;
+          break;
+      }
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     }

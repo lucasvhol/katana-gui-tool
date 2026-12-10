@@ -15,10 +15,14 @@ tauri-build = { version = "2.6", features = [] }
 
 [dependencies]
 kanata-studio-core = { path = "../crates/core", features = ["specta"] }
+kanata-studio-runner = { path = "../crates/runner", features = ["specta"] }
 serde.workspace = true
 serde_json.workspace = true
 specta.workspace = true
 specta-typescript = "0.0.16"
-tauri = { version = "2.13", features = [] }
+tauri = { version = "2.13", features = ["image-png", "tray-icon"] }
+tauri-plugin-autostart = "2.5"
+tauri-plugin-single-instance = "2.3"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 thiserror.workspace = true
+tokio.workspace = true

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { runner } from '../runner.svelte';
   import { studio } from '../state.svelte';
 </script>
 
@@ -22,7 +23,14 @@
     <span class="truncate text-muted">{studio.notice}</span>
   {/if}
 
-  <span class="ml-auto flex items-center gap-2">
+  <span class="ml-auto flex items-center gap-3">
+    {#if runner.state.status.state === 'failed'}
+      <button class="text-err underline" onclick={() => (runner.showLogs = true)}>kanata failed, show details</button>
+    {/if}
+    <label class="flex cursor-pointer items-center gap-1.5 text-muted">
+      <input type="checkbox" class="accent-[var(--accent)]" bind:checked={runner.showLogs} />
+      Logs
+    </label>
     <label class="flex cursor-pointer items-center gap-1.5 text-muted">
       <input type="checkbox" class="accent-[var(--accent)]" bind:checked={studio.showKbd} />
       Show .kbd

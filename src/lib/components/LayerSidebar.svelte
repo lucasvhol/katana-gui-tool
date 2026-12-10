@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { runner } from '../runner.svelte';
   import { studio } from '../state.svelte';
 
   const PALETTE = ['#4f8cff', '#2fb67c', '#f2994a', '#bb6bd9', '#eb5757', '#56ccf2', '#f2c94c'];
@@ -87,6 +88,16 @@
           </button>
         {/if}
 
+        {#if runner.state.activeLayer === layer.name}
+          <span class="size-1.5 shrink-0 animate-pulse rounded-full bg-ok" title="kanata is on this layer"></span>
+        {:else if runner.state.tcpConnected && runner.state.layerNames.includes(layer.name)}
+          <button
+            class="invisible text-[10px] text-muted group-hover:visible hover:text-ok"
+            title="Switch kanata to this layer"
+            aria-label="Switch kanata to {layer.name}"
+            onclick={() => runner.changeLayer(layer.name)}>▶</button
+          >
+        {/if}
         {#if i > 0}
           <button
             class="invisible text-xs text-muted group-hover:visible hover:text-err"
@@ -126,5 +137,6 @@
   <div class="mt-auto space-y-1 px-1 text-[11px] leading-relaxed text-muted">
     <p><span class="font-semibold">▽ dashed</span> keys inherit from the base layer.</p>
     <p>Hold-actions show in the layer's colour.</p>
+    <p><span class="text-ok">●</span> marks the layer kanata is on.</p>
   </div>
 </aside>

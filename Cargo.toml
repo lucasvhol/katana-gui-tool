@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "src-tauri"]
+members = ["crates/core", "crates/runner", "src-tauri"]
 
 [workspace.package]
 edition = "2021"
@@ -11,11 +11,13 @@ rust-version = "1.80"
 [workspace.dependencies]
 anyhow = "1"
 kanata-parser = "=1.1130.0"
+kanata-tcp-protocol = "=1.1130.0"
 miette = "5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 
 [profile.release]
 codegen-units = 1

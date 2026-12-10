@@ -5,17 +5,24 @@
   import KbdPreview from './lib/components/KbdPreview.svelte';
   import Keyboard from './lib/components/Keyboard.svelte';
   import LayerSidebar from './lib/components/LayerSidebar.svelte';
+  import LogDrawer from './lib/components/LogDrawer.svelte';
   import Mouse from './lib/components/Mouse.svelte';
+  import RunnerControl from './lib/components/RunnerControl.svelte';
+  import SettingsDialog from './lib/components/SettingsDialog.svelte';
   import StatusBar from './lib/components/StatusBar.svelte';
   import ThemeToggle from './lib/components/ThemeToggle.svelte';
   import { codeToName, mouseButtonToName, wheelToName } from './lib/keys';
   import { LAYOUTS } from './lib/layout';
+  import { runner } from './lib/runner.svelte';
   import { studio } from './lib/state.svelte';
   import { summarize, type KeySummary } from './lib/summary';
   import { theme } from './lib/theme.svelte';
 
   theme.apply();
-  onMount(() => void studio.load());
+  onMount(async () => {
+    await studio.load();
+    await runner.init();
+  });
 
   let layouts = $derived((studio.project?.layouts ?? []).map((id) => LAYOUTS.get(id)).filter((l) => l !== undefined));
 
@@ -30,6 +37,11 @@
   const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
   function onkeydown(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault();
+      if (studio.native && !studio.problem) void studio.save();
+      return;
+    }
     if (typing(e) && !studio.capturing) return;
     const name = codeToName(e.code);
     if (!name) return;
@@ -99,7 +111,9 @@
       {studio.capturing ? 'Press a key or button…' : '◎ Press to select'}
     </button>
 
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex items-center gap-3">
+      <RunnerControl />
+      <span class="h-5 w-px bg-border"></span>
       <ThemeToggle />
       <button class="rounded-lg border border-border px-3 py-1 text-xs hover:border-accent" onclick={() => studio.reset()}>
         Reset
@@ -107,7 +121,7 @@
       <button
         class="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-accent-fg disabled:opacity-50"
         disabled={!studio.native || !!studio.problem}
-        title={studio.native ? 'Save project and generated .kbd' : 'Saving needs the desktop app'}
+        title={studio.native ? 'Save and apply to kanata (Ctrl+S)' : 'Saving needs the desktop app'}
         onclick={() => studio.save()}
       >
         Save
@@ -159,5 +173,10 @@
     <ActionPanel />
   </div>
 
+  {#if runner.showLogs}
+    <LogDrawer />
+  {/if}
   <StatusBar />
 </div>
+
+<SettingsDialog />

@@ -1,43 +1,79 @@
 /**
  * Backend access. In the desktop app every call goes to Rust through the
- * generated bindings. In a plain browser (`npm run dev`) a small in-memory
- * stand-in is used so the UI can be developed without a Rust build; it does
- * not render or validate `.kbd`, which only the Rust core does.
+ * generated bindings. In a plain browser (`npm run dev`) an in-memory stand-in
+ * is used so the UI can be developed without a Rust build. It does not render
+ * or validate `.kbd` and only simulates the kanata runner.
  */
 import { isTauri } from '@tauri-apps/api/core';
 
-import { commands } from './bindings';
-import type { Intent, Project, Snapshot } from './types';
+import { commands, events } from './bindings';
+import type {
+  Intent,
+  KanataInfo,
+  Project,
+  RunnerEvent,
+  RunnerSnapshot,
+  RunnerState,
+  SaveOutcome,
+  Settings,
+  Snapshot,
+} from './types';
 
 export interface Backend {
   readonly native: boolean;
   snapshot(): Promise<Snapshot>;
   apply(intent: Intent): Promise<Snapshot>;
   reset(): Promise<Snapshot>;
-  save(): Promise<string>;
+  save(): Promise<SaveOutcome>;
+
+  runner(): Promise<RunnerSnapshot>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  reload(): Promise<void>;
+  changeLayer(layer: string): Promise<void>;
+  onRunnerEvent(cb: (e: RunnerEvent) => void): Promise<() => void>;
+
+  settings(): Promise<Settings>;
+  setSettings(s: Settings): Promise<Settings>;
+  detectKanata(path: string | null): Promise<KanataInfo>;
 }
 
-/** Normalises Tauri rejections (serialized `CommandError`) into `Error`. */
-function toError(e: unknown): Error {
+/** Turns serialized `CommandError`s (`{kind, detail}`) into readable `Error`s. */
+export function toError(e: unknown): Error {
   if (e instanceof Error) return e;
-  if (typeof e === 'object' && e !== null && 'detail' in e) {
-    const detail = (e as { detail: unknown }).detail;
+  if (typeof e === 'string') return new Error(e);
+  if (typeof e === 'object' && e !== null) {
+    const { kind, detail } = e as { kind?: string; detail?: unknown };
     if (typeof detail === 'string') return new Error(detail);
-    if (typeof detail === 'object' && detail !== null) {
-      const d = detail as { kind?: string; detail?: string };
-      return new Error([d.kind, d.detail].filter(Boolean).join(': '));
-    }
+    if (detail && typeof detail === 'object') return toError(detail);
+    if (kind) return new Error(kind.replaceAll('-', ' '));
   }
   return new Error(String(e));
 }
 
+const wrap =
+  <A extends unknown[], R>(f: (...a: A) => Promise<R>) =>
+  (...a: A): Promise<R> =>
+    f(...a).catch((e: unknown) => Promise.reject(toError(e)));
+
 const nativeBackend: Backend = {
   native: true,
-  snapshot: () => commands.getSnapshot(),
-  apply: (intent) => commands.applyIntent(intent).catch((e) => Promise.reject(toError(e))),
-  reset: () => commands.resetProject(),
-  save: () => commands.saveProject().catch((e) => Promise.reject(toError(e))),
+  snapshot: wrap(() => commands.getSnapshot()),
+  apply: wrap((intent: Intent) => commands.applyIntent(intent)),
+  reset: wrap(() => commands.resetProject()),
+  save: wrap(() => commands.saveProject()),
+  runner: wrap(() => commands.getRunner()),
+  start: wrap(async () => void (await commands.startKanata())),
+  stop: wrap(async () => void (await commands.stopKanata())),
+  reload: wrap(async () => void (await commands.reloadKanata())),
+  changeLayer: wrap(async (layer: string) => void (await commands.changeKanataLayer(layer))),
+  onRunnerEvent: (cb) => events.runnerEventMsg.listen((e) => cb(e.payload)),
+  settings: wrap(() => commands.getSettings()),
+  setSettings: wrap((s: Settings) => commands.setSettings(s)),
+  detectKanata: (path) => commands.detectKanata(path),
 };
+
+// ---- browser preview ---------------------------------------------------------
 
 function starter(): Project {
   return {
@@ -74,8 +110,36 @@ function starter(): Project {
   };
 }
 
+const DEFAULT_SETTINGS: Settings = {
+  kanataPath: null,
+  mode: 'child-process',
+  port: 4039,
+  extraArgs: [],
+  startOnLaunch: true,
+  launchAtLogin: false,
+  closeToTray: true,
+  followActiveLayer: true,
+};
+
 function previewBackend(): Backend {
   let project = starter();
+  let settings = { ...DEFAULT_SETTINGS };
+  let runner: RunnerState = {
+    mode: 'child-process',
+    status: { state: 'stopped', reason: null },
+    tcpConnected: false,
+    activeLayer: null,
+    layerNames: [],
+  };
+  const listeners = new Set<(e: RunnerEvent) => void>();
+  const emit = (e: RunnerEvent) => listeners.forEach((l) => l(e));
+  const setRunner = (patch: Partial<RunnerState>) => {
+    runner = { ...runner, ...patch };
+    emit({ kind: 'state', state: runner });
+  };
+  const log = (text: string) =>
+    emit({ kind: 'log', line: { tsMs: Date.now(), stream: 'studio', text: `[preview] ${text}` } });
+
   const snap = (): Snapshot => ({
     project: structuredClone(project),
     kbd: ';; Browser preview: .kbd rendering and validation run in the Rust core.\n;; Start the desktop app with `npm run tauri dev`.\n',
@@ -86,6 +150,7 @@ function previewBackend(): Backend {
     if (!l) throw new Error(`unknown layer \`${name}\``);
     return l;
   };
+
   return {
     native: false,
     snapshot: async () => snap(),
@@ -94,9 +159,8 @@ function previewBackend(): Backend {
       throw new Error('Saving needs the desktop app');
     },
     apply: async (intent) => {
-      const next = structuredClone(project);
       const prev = project;
-      project = next;
+      project = structuredClone(project);
       try {
         switch (intent.kind) {
           case 'set-action': {
@@ -130,6 +194,34 @@ function previewBackend(): Backend {
       }
       return snap();
     },
+
+    runner: async () => ({ state: runner, logs: [] }),
+    start: async () => {
+      setRunner({ status: { state: 'starting' } });
+      log('starting simulated kanata');
+      await new Promise((r) => setTimeout(r, 400));
+      const names = project.layers.map((l) => l.name);
+      setRunner({
+        status: { state: 'running', pid: 4242 },
+        tcpConnected: true,
+        layerNames: names,
+        activeLayer: names[0] ?? null,
+      });
+      log('connected');
+    },
+    stop: async () => {
+      setRunner({ status: { state: 'stopped', reason: null }, tcpConnected: false, activeLayer: null });
+      log('stopped');
+    },
+    reload: async () => log('reloaded'),
+    changeLayer: async (l) => setRunner({ activeLayer: l }),
+    onRunnerEvent: async (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    settings: async () => ({ ...settings }),
+    setSettings: async (s) => ((settings = { ...s }), { ...settings }),
+    detectKanata: async () => ({ path: null, version: null, error: 'detection needs the desktop app' }),
   };
 }
 

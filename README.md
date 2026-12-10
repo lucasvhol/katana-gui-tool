@@ -1,11 +1,11 @@
 # Kanata Studio
 
-A visual configurator and (soon) supervisor for [kanata](https://github.com/jtroo/kanata).
+A visual configurator and background runner for [kanata](https://github.com/jtroo/kanata).
 It's built with Tauri 2, Rust and Svelte 5, and it validates every change with kanata's own parser.
 
 ## Status
 
-Milestone 1 (editor foundation) is done.
+Milestones 1 (editor) and 2 (runner and tray) are done.
 
 | Area | State |
 | --- | --- |
@@ -16,7 +16,14 @@ Milestone 1 (editor foundation) is done.
 | Live key presses and *Press to select* (in-window) | done |
 | Light / Dark / System theme, synced with the native title bar | done |
 | Save project + atomic write of `studio.generated.kbd` (refused if invalid) | done |
-| Runner (hidden kanata process, systemd/launchd), TCP layer sync, tray | next |
+| Runs kanata hidden in the background (no console window), with logs in the app | done |
+| Restart with backoff on crashes; no restart after kanata's emergency exit | done |
+| Save applies immediately (TCP reload, waits for kanata's confirmation) | done |
+| Live active layer from kanata, switch layers from the app or the tray | done |
+| Tray icon and menu, close to tray, single instance, open at login | done |
+| kanata never outlives the app, even on a crash (Linux, Windows) | done |
+| Linux systemd user service mode, attach-only mode for a kanata you start | done |
+| macOS launchd mode | planned |
 | Global input listener (presses outside the window) | planned |
 | Import of existing `.kbd` files, more layouts (ISO, ABNT2) | planned |
 
@@ -25,6 +32,22 @@ Milestone 1 (editor foundation) is done.
 You need Rust (stable, ≥ 1.80) and Node 22+. On Linux you also need the Tauri system packages
 (`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`).
 See <https://v2.tauri.app/start/prerequisites/>.
+
+## Using it
+
+Install kanata from its [releases page](https://github.com/jtroo/kanata/releases)
+and put it on `PATH`, or set its path in ⚙ Settings. Use a plain build, not a
+`kanata_gui` one, since Kanata Studio provides the tray itself. Kanata Studio
+starts kanata with the generated config and `--port 127.0.0.1:4039 --no-wait`.
+Every Save (Ctrl+S) validates, writes and reloads.
+
+Three ways to run kanata, chosen in Settings:
+
+| Mode | Behaviour |
+| --- | --- |
+| Run kanata from this app (default) | Hidden child process. It stops when you quit, and also if the app crashes. |
+| systemd user service (Linux) | `~/.config/systemd/user/kanata-studio.service`. It survives quitting and starts at login. |
+| Attach | Only connects to the TCP port of a kanata you start yourself. |
 
 ## Commands
 
@@ -40,6 +63,10 @@ npm run check            # svelte-check, warnings fail
 cargo clippy --workspace --all-targets
 ```
 
+`target/debug/fake-kanata` is a test double that speaks kanata's CLI and TCP
+protocol without grabbing any device. Set it as the kanata path to work on the
+runner UI on any machine.
+
 `src/lib/bindings.ts` is generated. Run `cargo test -p kanata-studio export_bindings`
 after changing any Rust type or command.
 
@@ -52,7 +79,9 @@ crates/core/          # no GUI deps; all logic, fully unit tested
   src/render.rs       # Project -> .kbd (stable, snapshot tested)
   src/validate.rs     # kanata_parser -> Problem { message, line, column }
   tests/              # render/validate snapshots, layout legends are real kanata keys
-src-tauri/            # thin shell: state, commands, storage
+crates/runner/        # kanata supervisor (actor), TCP client, systemd, orphan guard
+  src/bin/fake_kanata.rs  # test double used by the integration tests
+src-tauri/            # thin shell: state, commands, settings, tray, storage
 src/
   lib/bindings.ts     # generated
   lib/api.ts          # native backend, or in-memory preview in a plain browser
@@ -65,10 +94,20 @@ src/
 ## Design rules
 
 1. Kanata stays the engine. This app never handles key events itself; it edits config
-   files and (next milestone) runs the official kanata binary as a separate process.
+   files and runs the official kanata binary as a separate process.
 2. Rust owns the truth. The frontend sends `Intent`s and renders the returned `Snapshot`.
 3. Kanata never sees an invalid config. Saving is refused while the parser reports a problem.
 4. Unknown syntax is preserved through `Action::Raw`.
+
+5. One actor owns the kanata process. Each launch has a generation number, and messages
+   from replaced processes are ignored, which rules out restart races.
+
+## Known limitations
+
+On macOS there's no OS mechanism to kill the child if the app crashes. The port guard then
+reports the leftover kanata instead of starting a second one. The systemd mode is covered by
+unit tests for the unit file, but not exercised end to end in CI. Key-press highlighting only
+works while the window is focused; a global listener is planned.
 
 ## Adding a layout
 

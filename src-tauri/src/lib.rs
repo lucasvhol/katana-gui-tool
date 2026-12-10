@@ -1,28 +1,100 @@
-//! Tauri shell. Holds the project state and exposes typed commands; all
-//! logic lives in `kanata-studio-core`.
+//! Tauri shell. Holds state, exposes typed commands and events, owns the
+//! tray. Editing logic lives in `kanata-studio-core`, process supervision in
+//! `kanata-studio-runner`.
 
 mod commands;
+mod settings;
 mod storage;
+mod tray;
 
 use std::sync::Mutex;
 
 use kanata_studio_core::Project;
-use tauri::Manager;
-use tauri_specta::{collect_commands, Builder};
+use kanata_studio_runner::{Options, RunnerEvent, RunnerMode, Supervisor};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_specta::{collect_commands, collect_events, Builder, Event as _};
+
+use crate::settings::Settings;
+
+/// Passed by the login item so the app starts hidden in the tray.
+const MINIMIZED_FLAG: &str = "--minimized";
 
 pub struct AppState {
     pub project: Mutex<Project>,
+    pub settings: Mutex<Settings>,
+    pub supervisor: Supervisor,
 }
 
-/// Command registry shared by the app and the bindings exporter.
+/// Runner updates pushed to the frontend.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+pub struct RunnerEventMsg(pub RunnerEvent);
+
+/// Command and event registry shared by the app and the bindings exporter.
 #[must_use]
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![
-        commands::get_snapshot,
-        commands::apply_intent,
-        commands::reset_project,
-        commands::save_project,
-    ])
+    Builder::<tauri::Wry>::new()
+        .commands(collect_commands![
+            commands::get_snapshot,
+            commands::apply_intent,
+            commands::reset_project,
+            commands::save_project,
+            commands::get_runner,
+            commands::start_kanata,
+            commands::stop_kanata,
+            commands::reload_kanata,
+            commands::change_kanata_layer,
+            commands::get_settings,
+            commands::set_settings,
+            commands::detect_kanata,
+        ])
+        .events(collect_events![RunnerEventMsg])
+}
+
+pub(crate) fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+pub(crate) fn autostart(app: &AppHandle, enable: bool) {
+    let launcher = app.autolaunch();
+    let _ = if enable { launcher.enable() } else { launcher.disable() };
+}
+
+/// Quit the app. A systemd service keeps running on purpose; a child
+/// process is stopped so no orphaned kanata is left holding the keyboard.
+pub(crate) async fn quit(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let keep = state
+        .settings
+        .lock()
+        .map(|s| s.mode == RunnerMode::SystemdUser)
+        .unwrap_or(false);
+    state.supervisor.shutdown(!keep).await;
+    app.exit(0);
+}
+
+fn forward_runner_events(app: &AppHandle, supervisor: &Supervisor) {
+    let mut rx = supervisor.subscribe();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(ev) => {
+                    if let RunnerEvent::State { state } = &ev {
+                        tray::update(&app, state);
+                    }
+                    let _ = RunnerEventMsg(ev).emit(&app);
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
 }
 
 /// # Panics
@@ -39,17 +111,70 @@ pub fn run() {
         )
         .expect("failed to export TypeScript bindings");
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // Must be the first plugin: a second launch focuses the running app.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![MINIMIZED_FLAG]),
+        ))
         .invoke_handler(builder.invoke_handler())
-        .setup(|app| {
-            let project = storage::load(app.handle()).unwrap_or_else(|_| Project::starter());
+        .setup(move |app| {
+            builder.mount_events(app).map_err(|e| format!("event registry: {e:?}"))?;
+            let handle = app.handle().clone();
+
+            let settings = storage::load_settings(&handle);
+            let project = storage::load(&handle).unwrap_or_else(|_| Project::starter());
+            let supervisor = Supervisor::spawn(tauri::async_runtime::handle().inner(), Options::default());
+            let start_on_launch = settings.start_on_launch;
+
             app.manage(AppState {
                 project: Mutex::new(project),
+                settings: Mutex::new(settings),
+                supervisor: supervisor.clone(),
             });
+            tray::build(&handle)?;
+            tray::update(&handle, &supervisor.state());
+            forward_runner_events(&handle, &supervisor);
+
+            if std::env::args().any(|a| a == MINIMIZED_FLAG) {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
+            if start_on_launch {
+                tauri::async_runtime::spawn(async move {
+                    // Not found is shown in the UI; nothing else to do here.
+                    let _ = commands::start(&handle).await;
+                });
+            }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Kanata Studio");
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let to_tray = window
+                    .state::<AppState>()
+                    .settings
+                    .lock()
+                    .map(|s| s.close_to_tray)
+                    .unwrap_or(true);
+                if to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Kanata Studio");
+
+    app.run(|app, event| {
+        // Last window closed without close-to-tray: stop kanata, then exit.
+        if let RunEvent::ExitRequested { code: None, api, .. } = event {
+            api.prevent_exit();
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { quit(&app).await });
+        }
+    });
 }
 
 #[cfg(test)]
