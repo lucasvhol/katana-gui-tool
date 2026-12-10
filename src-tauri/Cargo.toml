@@ -1,0 +1,24 @@
+[package]
+name = "kanata-studio"
+description = "Visual configurator and supervisor for kanata"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "kanata_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dependencies]
+kanata-studio-core = { path = "../crates/core", features = ["specta"] }
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+specta-typescript = "0.0.16"
+tauri = { version = "2.13", features = [] }
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+thiserror.workspace = true

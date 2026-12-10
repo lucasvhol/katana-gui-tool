@@ -1,0 +1,23 @@
+[package]
+name = "kanata-studio-core"
+description = "Model, .kbd renderer and validator for Kanata Studio"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+# Derive specta::Type so the Tauri crate can export TypeScript bindings.
+specta = ["dep:specta"]
+
+[dependencies]
+kanata-parser.workspace = true
+miette.workspace = true
+serde.workspace = true
+specta = { workspace = true, optional = true }
+thiserror.workspace = true
+
+[dev-dependencies]
+insta = "1"
+serde_json.workspace = true

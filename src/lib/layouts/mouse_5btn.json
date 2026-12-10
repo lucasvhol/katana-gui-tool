@@ -1,0 +1,6 @@
+{
+  "id": "mouse_5btn",
+  "name": "Mouse (5 buttons + wheel)",
+  "kind": "mouse",
+  "kle": ["mlft", "mrgt", "mmid", "mbck", "mfwd", "mwu", "mwd"]
+}

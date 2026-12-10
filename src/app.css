@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+
+/* Theme tokens. Components only use these, never raw colours. */
+:root {
+  color-scheme: light;
+  --bg: oklch(97.5% 0.005 260);
+  --panel: oklch(100% 0 0);
+  --panel-2: oklch(95.5% 0.006 260);
+  --fg: oklch(24% 0.02 265);
+  --muted: oklch(52% 0.02 265);
+  --border: oklch(89% 0.008 260);
+  --accent: oklch(58% 0.19 258);
+  --accent-fg: oklch(99% 0 0);
+  --ok: oklch(60% 0.15 150);
+  --err: oklch(58% 0.2 25);
+
+  --key-top: oklch(99.5% 0.002 260);
+  --key-side: oklch(86% 0.01 260);
+  --key-legend: oklch(55% 0.02 265);
+  --key-label: oklch(26% 0.02 265);
+  --key-pressed: oklch(80% 0.11 258);
+  --key-selected: var(--accent);
+  --key-transparent: oklch(70% 0.01 260);
+  --mouse-body: oklch(93% 0.006 260);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: oklch(17% 0.012 265);
+  --panel: oklch(21% 0.014 265);
+  --panel-2: oklch(25% 0.016 265);
+  --fg: oklch(93% 0.008 265);
+  --muted: oklch(68% 0.015 265);
+  --border: oklch(31% 0.016 265);
+  --accent: oklch(70% 0.16 258);
+  --accent-fg: oklch(16% 0.02 265);
+  --ok: oklch(74% 0.15 150);
+  --err: oklch(70% 0.18 25);
+
+  --key-top: oklch(31% 0.016 265);
+  --key-side: oklch(22% 0.014 265);
+  --key-legend: oklch(64% 0.015 265);
+  --key-label: oklch(95% 0.006 265);
+  --key-pressed: oklch(55% 0.14 258);
+  --key-transparent: oklch(45% 0.015 265);
+  --mouse-body: oklch(27% 0.015 265);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-ok: var(--ok);
+  --color-err: var(--err);
+  --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, monospace;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Smooth theme switches without animating every hover. */
+.theme-transition * {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    fill 180ms ease !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
